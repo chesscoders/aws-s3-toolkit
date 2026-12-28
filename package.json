@@ -24,7 +24,7 @@
     "url": "git+https://github.com/chesscoders/aws-s3-toolkit.git"
   },
   "engines": {
-    "node": ">= 20"
+    "node": ">= 22"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.637.0",
