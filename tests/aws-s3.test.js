@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { files, start, stop } from './fake-s3';
 
-const content = readFileSync(new URL('./hello-world.txt', import.meta.url));
+const content = Buffer.from('hello world');
 
 let upload, uploadPrivate, download, remove;
 
