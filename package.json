@@ -2,9 +2,12 @@
   "name": "aws-s3-toolkit",
   "version": "0.6.4",
   "description": "The AWS S3 toolkit package contains helper functions to interact with AWS S3",
-  "main": "index.js",
-  "files": ["src"],
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist"],
   "scripts": {
+    "build": "rm -rf dist && tsc",
+    "prepack": "npm run build",
     "lint": "eslint .",
     "test": "vitest run"
   },
@@ -29,8 +32,11 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
     "vitest": "^5.1.2"
   }
 }

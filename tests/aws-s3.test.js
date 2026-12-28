@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { files, start, stop } from './fake-s3';
 
 const content = Buffer.from('hello world');
@@ -7,7 +7,7 @@ let upload, uploadPrivate, download, remove;
 
 beforeAll(async () => {
   await start();
-  ({ upload, uploadPrivate, download, remove } = await import('../index'));
+  ({ upload, uploadPrivate, download, remove } = await import('../src/index'));
 });
 
 beforeEach(() => {
@@ -60,4 +60,13 @@ test('files live in the bucket root when AWS_S3_FOLDER is empty', async () => {
   expect(await download('a.txt')).toEqual(content);
   await remove('a.txt');
   expect(files.size).toBe(0);
+});
+
+test('requests reject with a clear error when AWS_S3_KEY is empty', async () => {
+  vi.resetModules();
+  vi.stubEnv('AWS_S3_KEY', '');
+  const fresh = await import('../src/index');
+  await expect(fresh.upload('a.txt', content)).rejects.toThrow('Set the AWS_S3_KEY');
+  expect(files.size).toBe(0);
+  vi.unstubAllEnvs();
 });
