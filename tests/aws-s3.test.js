@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
-import { files, start, stop } from './fake-s3';
+import { createReadStream, readFileSync } from 'node:fs';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { failures, files, start, stop } from './fake-s3';
 
 const content = Buffer.from('hello world');
 
@@ -12,7 +13,12 @@ beforeAll(async () => {
 
 beforeEach(() => {
   files.clear();
+  failures.length = 0;
   process.env.AWS_S3_FOLDER = 'test-folder';
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 afterAll(stop);
@@ -62,11 +68,75 @@ test('files live in the bucket root when AWS_S3_FOLDER is empty', async () => {
   expect(files.size).toBe(0);
 });
 
-test('requests reject with a clear error when AWS_S3_KEY is empty', async () => {
+test.each(['AWS_S3_KEY', 'AWS_S3_SECRET'])('upload rejects when %s is empty', async (name) => {
   vi.resetModules();
-  vi.stubEnv('AWS_S3_KEY', '');
+  vi.stubEnv(name, '');
   const fresh = await import('../src/index');
   await expect(fresh.upload('a.txt', content)).rejects.toThrow('Set the AWS_S3_KEY');
   expect(files.size).toBe(0);
-  vi.unstubAllEnvs();
+});
+
+test('upload rejects when AWS_S3_BUCKET is empty', async () => {
+  vi.stubEnv('AWS_S3_BUCKET', '');
+  await expect(upload('a.txt', content)).rejects.toThrow('Bucket');
+  expect(files.size).toBe(0);
+});
+
+test.each(['a b.txt', 'é 日本.txt', 'a#b?c=1&d.txt', 'a%20b+c.txt', 'x/y/z.txt'])(
+  'filename %j is encoded and works in upload, download and remove',
+  async (filename) => {
+    await upload(filename, content);
+    const [path] = files.keys();
+    expect(decodeURIComponent(path)).toBe(`/test-bucket/test-folder/${filename}`);
+    expect(await download(filename)).toEqual(content);
+    await remove(filename);
+    expect(files.size).toBe(0);
+  }
+);
+
+test.each([
+  ['an empty file', Buffer.alloc(0)],
+  ['an empty string', ''],
+  ['non-ASCII text', 'é 日本 😀'],
+  ['a 6 MB file', Buffer.alloc(6_000_000, 7)],
+])('%s survives upload and download', async (_, data) => {
+  await upload('a.bin', data);
+  const result = await download('a.bin');
+  expect(result.equals(Buffer.from(data))).toBe(true);
+});
+
+// Without a folder, an empty filename would address the bucket itself
+test.each([[''], [undefined], [null]])('filename %j is rejected', async (filename) => {
+  process.env.AWS_S3_FOLDER = '';
+  await expect(upload(filename, content)).rejects.toThrow('filename is required');
+  await expect(uploadPrivate(filename, content)).rejects.toThrow('filename is required');
+  await expect(download(filename)).rejects.toThrow('filename is required');
+  await expect(remove(filename)).rejects.toThrow('filename is required');
+});
+
+test.each([[undefined], [null]])('data %j is rejected and keeps the old file', async (data) => {
+  await upload('a.txt', content);
+  await expect(upload('a.txt', data)).rejects.toThrow('data is required');
+  await expect(uploadPrivate('a.txt', data)).rejects.toThrow('data is required');
+  expect(await download('a.txt')).toEqual(content);
+});
+
+test('upload sends the whole content of a file stream', async () => {
+  await upload('a.json', createReadStream('package.json'));
+  const { body } = files.get('/test-bucket/test-folder/a.json');
+  // The SDK wraps streams in chunk headers, which a real S3 removes
+  expect(body.toString()).toContain(readFileSync('package.json', 'utf8'));
+});
+
+test('upload rejects with the S3 error code when access is denied', async () => {
+  failures.push((res) => res.writeHead(403).end('<Error><Code>AccessDenied</Code></Error>'));
+  await expect(upload('a.txt', content)).rejects.toMatchObject({ name: 'AccessDenied' });
+});
+
+test('download rejects instead of returning part of a file', async () => {
+  failures.push((res) => {
+    res.writeHead(200, { 'content-length': 100 });
+    res.write('part', () => res.destroy());
+  });
+  await expect(download('a.txt')).rejects.toThrow('aborted');
 });

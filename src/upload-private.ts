@@ -8,7 +8,7 @@ import type { UploadData } from './upload';
  * @param filename - The name of the file to upload.
  * @param data - The data of the file to upload.
  * @returns A promise that resolves to the response from the S3 service.
- * @throws Throws an error if the upload fails.
+ * @throws Throws an error if the filename is empty, the data is missing or the upload fails.
  */
 export const uploadPrivate = async (
   filename: string,

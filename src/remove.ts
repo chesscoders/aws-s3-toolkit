@@ -1,5 +1,6 @@
 import { DeleteObjectCommand } from '@aws-sdk/client-s3';
 import type { DeleteObjectCommandOutput } from '@aws-sdk/client-s3';
+import { objectKey } from './object-key';
 import { s3Client } from './s3-client';
 
 /**
@@ -7,12 +8,12 @@ import { s3Client } from './s3-client';
  *
  * @param filename - The name of the file to remove.
  * @returns A promise that resolves to the response from the S3 service.
- * @throws Throws an error if the removal fails.
+ * @throws Throws an error if the filename is empty or the removal fails.
  */
 export const remove = async (filename: string): Promise<DeleteObjectCommandOutput> => {
   const params = {
     Bucket: process.env.AWS_S3_BUCKET,
-    Key: process.env.AWS_S3_FOLDER ? `${process.env.AWS_S3_FOLDER}/${filename}` : filename,
+    Key: objectKey(filename),
   };
 
   return await s3Client.send(new DeleteObjectCommand(params));

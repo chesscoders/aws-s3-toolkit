@@ -1,4 +1,5 @@
 import { GetObjectCommand } from '@aws-sdk/client-s3';
+import { objectKey } from './object-key';
 import { s3Client } from './s3-client';
 
 /**
@@ -6,12 +7,12 @@ import { s3Client } from './s3-client';
  *
  * @param filename - The name of the file to download.
  * @returns A promise that resolves to the buffer containing the file data.
- * @throws Throws an error if the download fails.
+ * @throws Throws an error if the filename is empty or the download fails.
  */
 export const download = async (filename: string): Promise<Buffer> => {
   const params = {
     Bucket: process.env.AWS_S3_BUCKET,
-    Key: process.env.AWS_S3_FOLDER ? `${process.env.AWS_S3_FOLDER}/${filename}` : filename,
+    Key: objectKey(filename),
   };
 
   const { Body } = await s3Client.send(new GetObjectCommand(params));

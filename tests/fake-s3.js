@@ -3,8 +3,14 @@ const { buffer } = require('stream/consumers');
 
 // In-memory S3 on localhost: maps "/bucket/key" to the uploaded body and ACL
 const files = new Map();
+// Functions that answer the next requests instead of the code below, to simulate S3 errors
+const failures = [];
 
 const server = http.createServer(async (req, res) => {
+  const failure = failures.shift();
+  if (failure) {
+    return failure(res);
+  }
   const [path] = req.url.split('?');
   if (req.method === 'PUT') {
     files.set(path, { body: await buffer(req), acl: req.headers['x-amz-acl'] });
@@ -34,4 +40,4 @@ const start = async () => {
 
 const stop = () => server.close();
 
-module.exports = { files, start, stop };
+module.exports = { failures, files, start, stop };
