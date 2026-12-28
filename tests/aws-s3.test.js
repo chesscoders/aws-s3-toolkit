@@ -1,8 +1,14 @@
-import { createReadStream, readFileSync } from 'node:fs';
+import { createReadStream, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Readable } from 'node:stream';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { failures, files, start, stop } from './fake-s3';
 
 const content = Buffer.from('hello world');
+const folder = mkdtempSync(join(tmpdir(), 'aws-s3-toolkit-'));
+const link = join(folder, 'link');
+symlinkSync(resolve('package.json'), link);
 
 let upload, uploadPrivate, download, remove;
 
@@ -21,7 +27,10 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-afterAll(stop);
+afterAll(() => {
+  stop();
+  rmSync(folder, { recursive: true });
+});
 
 test('upload stores the file as public, in the configured folder', async () => {
   const response = await upload('a.txt', content);
@@ -121,13 +130,18 @@ test.each([
 });
 
 // Without a folder, an empty filename would address the bucket itself
-test.each([[''], [undefined], [null]])('filename %j is rejected', async (filename) => {
-  process.env.AWS_S3_FOLDER = '';
-  await expect(upload(filename, content)).rejects.toThrow('filename is required');
-  await expect(uploadPrivate(filename, content)).rejects.toThrow('filename is required');
-  await expect(download(filename)).rejects.toThrow('filename is required');
-  await expect(remove(filename)).rejects.toThrow('filename is required');
-});
+test.each([[''], [undefined], [null], [5], [Promise.resolve('a.txt')]])(
+  'filename %s is rejected',
+  async (filename) => {
+    process.env.AWS_S3_FOLDER = '';
+    await expect(upload(filename, content)).rejects.toThrow('filename must be a non-empty string');
+    await expect(uploadPrivate(filename, content)).rejects.toThrow(
+      'filename must be a non-empty string'
+    );
+    await expect(download(filename)).rejects.toThrow('filename must be a non-empty string');
+    await expect(remove(filename)).rejects.toThrow('filename must be a non-empty string');
+  }
+);
 
 test.each([[undefined], [null]])('data %j is rejected and keeps the old file', async (data) => {
   await upload('a.txt', content);
@@ -136,11 +150,31 @@ test.each([[undefined], [null]])('data %j is rejected and keeps the old file', a
   expect(await download('a.txt')).toEqual(content);
 });
 
-test('upload sends the whole content of a file stream', async () => {
-  await upload('a.json', createReadStream('package.json'));
-  const { body } = files.get('/test-bucket/test-folder/a.json');
-  // The SDK wraps streams in chunk headers, which a real S3 removes
-  expect(body.toString()).toContain(readFileSync('package.json', 'utf8'));
+test.each([
+  ['a file stream', () => createReadStream('package.json'), readFileSync('package.json')],
+  [
+    'part of a file',
+    () => createReadStream('package.json', { start: 2, end: 9 }),
+    readFileSync('package.json').subarray(2, 10),
+  ],
+  ['a symlink', () => createReadStream(link), readFileSync('package.json')],
+  ['a Node stream', () => Readable.from([Buffer.from('ab'), Buffer.from('c')]), 'abc'],
+  ['a web stream', () => new Blob(['abc']).stream(), 'abc'],
+  [
+    'a 12 MB stream',
+    () => Readable.from([Buffer.alloc(12_000_000, 7)]),
+    Buffer.alloc(12_000_000, 7),
+  ],
+])('uploadPrivate sends the whole content of %s', async (_, open, expected) => {
+  await uploadPrivate('a.bin', open());
+  const { body, acl } = files.get('/test-bucket/test-folder/a.bin');
+  expect(body.equals(Buffer.from(expected))).toBe(true);
+  expect(acl).toBe('private');
+});
+
+test('upload rejects when the file behind a stream does not exist', async () => {
+  await expect(upload('a.txt', createReadStream('missing.txt'))).rejects.toThrow('ENOENT');
+  expect(files.size).toBe(0);
 });
 
 test('upload rejects with the S3 error code when access is denied', async () => {

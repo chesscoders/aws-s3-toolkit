@@ -19,5 +19,7 @@ export const download = async (filename: string): Promise<Buffer> => {
   if (!Body) {
     throw new Error(`S3 returned no content for ${filename}`);
   }
-  return Buffer.from(await Body.transformToByteArray());
+  const bytes = await Body.transformToByteArray();
+  // Shares the memory of bytes; Buffer.from(bytes) would copy the whole file
+  return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 };
