@@ -16,7 +16,10 @@ const getCredentials = async () => {
 // Initialize S3 client
 export const s3Client = new S3Client({
   endpoint: process.env.AWS_S3_ENDPOINT,
-  region: process.env.AWS_S3_REGION,
+  // An empty region would throw on load
+  region: process.env.AWS_S3_REGION || undefined,
   forcePathStyle: false,
+  // Never hang on a silent server; connectionTimeout would break big parallel batches
+  requestHandler: { socketTimeout: 30_000 },
   credentials: getCredentials,
 });
