@@ -1,75 +1,64 @@
-const fs = require('fs');
-const http = require('http');
-const path = require('path');
-const { buffer } = require('stream/consumers');
-const { expect } = require('chai');
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { files, start, stop } from './fake-s3';
 
-const files = new Map();
-const fakeS3 = http.createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, 'http://127.0.0.1');
-  if (req.method === 'PUT') {
-    files.set(pathname, await buffer(req));
-    return res.end();
-  }
-  if (req.method === 'DELETE') {
-    files.delete(pathname);
-    return res.writeHead(204).end();
-  }
-  if (!files.has(pathname)) {
-    return res.writeHead(404).end();
-  }
-  return res.end(files.get(pathname));
+const content = readFileSync(new URL('./hello-world.txt', import.meta.url));
+
+let upload, uploadPrivate, download, remove;
+
+beforeAll(async () => {
+  await start();
+  ({ upload, uploadPrivate, download, remove } = await import('../index'));
 });
 
-let upload, download, remove;
-
-// Set every AWS_S3_* variable before loading the package: dotenv keeps variables that are
-// already set, so the tests never use the credentials or the bucket from .env
-before(async () => {
-  await new Promise((resolve) => fakeS3.listen(0, '127.0.0.1', resolve));
-  process.env.AWS_S3_ENDPOINT = `http://127.0.0.1:${fakeS3.address().port}`;
-  process.env.AWS_S3_REGION = 'us-east-1';
-  process.env.AWS_S3_BUCKET = 'test-bucket';
+beforeEach(() => {
+  files.clear();
   process.env.AWS_S3_FOLDER = 'test-folder';
-  process.env.AWS_S3_KEY = 'test-key';
-  process.env.AWS_S3_SECRET = 'test-secret';
-  ({ upload, download, remove } = require('../index'));
 });
 
-after(() => {
-  fakeS3.close();
+afterAll(stop);
+
+test('upload stores the file as public, in the configured folder', async () => {
+  const response = await upload('a.txt', content);
+  expect(response.$metadata.httpStatusCode).toBe(200);
+  expect([...files]).toEqual([
+    ['/test-bucket/test-folder/a.txt', { body: content, acl: 'public-read' }],
+  ]);
 });
 
-describe('Upload function', () => {
-  it('should be defined', () => {
-    expect(upload).to.be.a('function');
-  });
-
-  it('should upload a real file successfully', async () => {
-    const testFile = fs.readFileSync(path.resolve(__dirname, 'hello-world.txt'));
-    const response = await upload('hello-world.txt', testFile);
-    expect(response.$metadata.httpStatusCode).to.equal(200);
-  });
+test('uploadPrivate stores the file as private, in the configured folder', async () => {
+  const response = await uploadPrivate('a.txt', content);
+  expect(response.$metadata.httpStatusCode).toBe(200);
+  expect([...files]).toEqual([
+    ['/test-bucket/test-folder/a.txt', { body: content, acl: 'private' }],
+  ]);
 });
 
-describe('Download function', () => {
-  it('should be defined', () => {
-    expect(download).to.be.a('function');
-  });
-
-  it('should download a real file successfully', async () => {
-    const response = await download('hello-world.txt');
-    expect(response).to.be.an.instanceof(Buffer);
-  });
+test('download returns a Buffer with the exact uploaded content', async () => {
+  const bytes = Buffer.from([0, 255, 128, 10, 13]);
+  await upload('a.bin', bytes);
+  const result = await download('a.bin');
+  expect(result).toBeInstanceOf(Buffer);
+  expect(result).toEqual(bytes);
 });
 
-describe('Remove function', () => {
-  it('should be defined', () => {
-    expect(remove).to.be.a('function');
-  });
+test('download rejects with NoSuchKey when the file does not exist', async () => {
+  await expect(download('missing.txt')).rejects.toMatchObject({ name: 'NoSuchKey' });
+});
 
-  it('should remove a real file successfully', async () => {
-    const response = await remove('hello-world.txt');
-    expect(response.$metadata.httpStatusCode).to.equal(204);
-  });
+test('remove deletes only the requested file', async () => {
+  await upload('a.txt', content);
+  await upload('b.txt', content);
+  const response = await remove('a.txt');
+  expect(response.$metadata.httpStatusCode).toBe(204);
+  expect([...files.keys()]).toEqual(['/test-bucket/test-folder/b.txt']);
+});
+
+test('files live in the bucket root when AWS_S3_FOLDER is empty', async () => {
+  process.env.AWS_S3_FOLDER = '';
+  await upload('a.txt', content);
+  expect([...files.keys()]).toEqual(['/test-bucket/a.txt']);
+  expect(await download('a.txt')).toEqual(content);
+  await remove('a.txt');
+  expect(files.size).toBe(0);
 });
