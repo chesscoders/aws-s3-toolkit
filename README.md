@@ -12,6 +12,10 @@ npm i aws-s3-toolkit
 yarn add aws-s3-toolkit
 ```
 
+## Features
+
+- Download, upload and remove helper functions for AWS S3 compatible buckets.
+
 ## Configuration
 
 Before using the AWS S3 toolkit package, set your environment variables based on the credentials provided by AWS or another S3 compatible service.
@@ -28,10 +32,6 @@ AWS_S3_ENDPOINT="https://nyc1.digitaloceanspaces.com"
 # Optional: folder inside the bucket, added before every filename
 AWS_S3_FOLDER="your-folder-name"
 ```
-
-## Features
-
-- Download, upload and remove helper functions for AWS S3 compatible buckets.
 
 ## Usage
 

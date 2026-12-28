@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.1 - 2026-12-28
+
+### Breaking changes
+
+- Deep imports such as `aws-s3-toolkit/dist/upload` no longer work. Import from `aws-s3-toolkit`.
+
+### Added
+
+- The published package includes `CHANGELOG.md`.
+
 ## 1.1.0 - 2026-12-28
 
 ### Added
