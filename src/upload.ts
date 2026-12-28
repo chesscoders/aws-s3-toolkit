@@ -1,10 +1,10 @@
-import type { ReadStream } from 'node:fs';
-import { PutObjectCommand } from '@aws-sdk/client-s3';
+import type { Readable } from 'node:stream';
+import { Upload } from '@aws-sdk/lib-storage';
 import type { ObjectCannedACL, PutObjectCommandOutput } from '@aws-sdk/client-s3';
 import { objectKey } from './object-key';
 import { s3Client } from './s3-client';
 
-export type UploadData = Buffer | string | ReadStream;
+export type UploadData = Buffer | string | Readable | ReadableStream;
 
 /**
  * Uploads a file to an S3 bucket.
@@ -32,5 +32,6 @@ export const upload = async (
     ACL: acl,
   };
 
-  return await s3Client.send(new PutObjectCommand(params));
+  // Unlike PutObjectCommand, Upload accepts streams of unknown size and can retry them
+  return await new Upload({ client: s3Client, params }).done();
 };

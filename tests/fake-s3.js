@@ -1,8 +1,11 @@
 const http = require('http');
 const { buffer } = require('stream/consumers');
+const { URLSearchParams } = require('node:url');
 
 // In-memory S3 on localhost: maps "/bucket/key" to the uploaded body and ACL
 const files = new Map();
+// Parts of the current multipart upload, which the SDK uses above 5 MB
+const parts = new Map();
 // Functions that answer the next requests instead of the code below, to simulate S3 errors
 const failures = [];
 
@@ -11,7 +14,24 @@ const server = http.createServer(async (req, res) => {
   if (failure) {
     return failure(res);
   }
-  const [path] = req.url.split('?');
+  const [path, query] = req.url.split('?');
+  const part = new URLSearchParams(query).get('partNumber');
+  if (part) {
+    parts.set(Number(part), await buffer(req));
+    return res.writeHead(200, { etag: part }).end();
+  }
+  if (req.method === 'POST' && query.includes('uploads')) {
+    parts.clear();
+    files.set(path, { acl: req.headers['x-amz-acl'] });
+    return res.end('<Result><UploadId>1</UploadId></Result>');
+  }
+  if (req.method === 'POST') {
+    const body = Buffer.concat(
+      [...parts.keys()].sort((a, b) => a - b).map((key) => parts.get(key))
+    );
+    files.set(path, { body, acl: files.get(path).acl });
+    return res.end('<Result><ETag>1</ETag></Result>');
+  }
   if (req.method === 'PUT') {
     files.set(path, { body: await buffer(req), acl: req.headers['x-amz-acl'] });
     return res.end();

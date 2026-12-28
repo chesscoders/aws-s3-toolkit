@@ -14,12 +14,19 @@ yarn add aws-s3-toolkit
 
 ## Configuration
 
-Before using the AWS S3 toolkit package, set your environment variables based on the credentials provided by AWS.
+Before using the AWS S3 toolkit package, set your environment variables based on the credentials provided by AWS or another S3 compatible service.
 
 ```sh
-AWS_S3_KEY="XXXXXXXXXXXXXXXXXXXX"
-AWS_S3_SECRET="XXXXXXX/XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
-AWS_S3_URL="https://region-name.amazonaws.com/bucket-name"
+# Required
+AWS_S3_KEY="your-s3-key"
+AWS_S3_SECRET="your-s3-secret"
+AWS_S3_BUCKET="your-bucket-name"
+AWS_S3_REGION="nyc1"
+
+# Optional: only for services other than AWS, such as DigitalOcean Spaces
+AWS_S3_ENDPOINT="https://nyc1.digitaloceanspaces.com"
+# Optional: folder inside the bucket, added before every filename
+AWS_S3_FOLDER="your-folder-name"
 ```
 
 ## Features
@@ -29,11 +36,12 @@ AWS_S3_URL="https://region-name.amazonaws.com/bucket-name"
 ## Usage
 
 ```js
+import { readFile } from 'node:fs/promises';
 import { download, remove, upload } from 'aws-s3-toolkit';
 
 // Read file
-const fileName = 'hello-world.txt'
-const testFileData = fs.readFileSync(path.resolve(__dirname, fileName));
+const fileName = 'hello-world.txt';
+const testFileData = await readFile(fileName);
 
 // Upload to AWS S3 with public-read access
 // Use the `uploadPrivate` function for uploads with private access
