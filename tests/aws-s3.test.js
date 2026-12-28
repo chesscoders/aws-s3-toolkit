@@ -76,6 +76,21 @@ test.each(['AWS_S3_KEY', 'AWS_S3_SECRET'])('upload rejects when %s is empty', as
   expect(files.size).toBe(0);
 });
 
+test('the package loads when AWS_S3_REGION is empty', async () => {
+  vi.resetModules();
+  vi.stubEnv('AWS_S3_REGION', '');
+  await expect(import('../src/index')).resolves.toHaveProperty('upload');
+});
+
+test('requests time out after 30 seconds without network activity', async () => {
+  vi.resetModules();
+  const { s3Client } = await import('../src/s3-client');
+  const fresh = await import('../src/index');
+  await fresh.upload('a.txt', content);
+  const { socketTimeout } = s3Client.config.requestHandler.httpHandlerConfigs();
+  expect(socketTimeout).toBe(30_000);
+});
+
 test('upload rejects when AWS_S3_BUCKET is empty', async () => {
   vi.stubEnv('AWS_S3_BUCKET', '');
   await expect(upload('a.txt', content)).rejects.toThrow('Bucket');
