@@ -1,7 +1,4 @@
-import dotenv from 'dotenv';
 import { S3Client } from '@aws-sdk/client-s3';
-
-dotenv.config();
 
 // Runs on the first request, so loading the package never throws because of missing credentials
 const getCredentials = async () => {
@@ -13,13 +10,18 @@ const getCredentials = async () => {
   return { accessKeyId, secretAccessKey };
 };
 
-// Initialize S3 client
-export const s3Client = new S3Client({
-  endpoint: process.env.AWS_S3_ENDPOINT,
-  // An empty region would throw on load
-  region: process.env.AWS_S3_REGION || undefined,
-  forcePathStyle: false,
-  // Never hang on a silent server; connectionTimeout would break big parallel batches
-  requestHandler: { socketTimeout: 30_000 },
-  credentials: getCredentials,
-});
+let s3Client: S3Client | undefined;
+
+// Created on the first request: imports run before the app can load its .env file
+export const getS3Client = (): S3Client => {
+  s3Client ??= new S3Client({
+    endpoint: process.env.AWS_S3_ENDPOINT,
+    // An empty region would throw instead of falling back to AWS_REGION
+    region: process.env.AWS_S3_REGION || undefined,
+    forcePathStyle: false,
+    // Never hang on a silent server; connectionTimeout would break big parallel batches
+    requestHandler: { socketTimeout: 30_000 },
+    credentials: getCredentials,
+  });
+  return s3Client;
+};
