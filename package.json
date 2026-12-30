@@ -1,6 +1,6 @@
 {
   "name": "aws-s3-toolkit",
-  "version": "1.1.1",
+  "version": "2.0.0",
   "description": "The AWS S3 toolkit package contains helper functions to interact with AWS S3",
   "keywords": [
     "aws",
@@ -31,7 +31,7 @@
   "scripts": {
     "build": "rm -rf dist && tsc",
     "prepack": "npm run build",
-    "prepublishOnly": "npm run lint && npm test",
+    "prepublishOnly": "node check-release.js && npm run lint && npm test",
     "lint": "eslint .",
     "test": "vitest run"
   },
