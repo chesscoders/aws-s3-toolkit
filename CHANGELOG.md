@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Breaking changes
+
+- The package no longer loads `.env`. Load it in your app, for example with `node --env-file=.env app.js`.
+
+### Changed
+
+- `AWS_S3_ENDPOINT` and `AWS_S3_REGION` are read on the first request instead of when the package loads, so the app can load `.env` after importing the package.
+
 ## 1.1.1 - 2026-12-28
 
 ### Breaking changes

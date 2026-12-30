@@ -1,6 +1,6 @@
 import { GetObjectCommand } from '@aws-sdk/client-s3';
 import { objectKey } from './object-key';
-import { s3Client } from './s3-client';
+import { getS3Client } from './s3-client';
 
 /**
  * Downloads a file from an S3 bucket.
@@ -15,7 +15,7 @@ export const download = async (filename: string): Promise<Buffer> => {
     Key: objectKey(filename),
   };
 
-  const { Body } = await s3Client.send(new GetObjectCommand(params));
+  const { Body } = await getS3Client().send(new GetObjectCommand(params));
   if (!Body) {
     throw new Error(`S3 returned no content for ${filename}`);
   }

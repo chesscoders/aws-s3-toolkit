@@ -91,12 +91,22 @@ test('the package loads when AWS_S3_REGION is empty', async () => {
   await expect(import('../src/index')).resolves.toHaveProperty('upload');
 });
 
+// Imports run before the app's own code, so .env is loaded only after the package
+test('AWS_S3_ENDPOINT can be set after the package loads', async () => {
+  vi.resetModules();
+  vi.stubEnv('AWS_S3_ENDPOINT', 'http://127.0.0.1:1');
+  const fresh = await import('../src/index');
+  vi.unstubAllEnvs();
+  await fresh.upload('a.txt', content);
+  expect([...files.keys()]).toEqual(['/test-bucket/test-folder/a.txt']);
+});
+
 test('requests time out after 30 seconds without network activity', async () => {
   vi.resetModules();
-  const { s3Client } = await import('../src/s3-client');
+  const { getS3Client } = await import('../src/s3-client');
   const fresh = await import('../src/index');
   await fresh.upload('a.txt', content);
-  const { socketTimeout } = s3Client.config.requestHandler.httpHandlerConfigs();
+  const { socketTimeout } = getS3Client().config.requestHandler.httpHandlerConfigs();
   expect(socketTimeout).toBe(30_000);
 });
 

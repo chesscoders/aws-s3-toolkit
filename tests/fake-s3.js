@@ -46,8 +46,7 @@ const server = http.createServer(async (req, res) => {
   return res.end(files.get(path).body);
 });
 
-// Sets every AWS_S3_* variable. Call it before loading the package: dotenv keeps variables
-// that are already set, so the tests never use the credentials or the bucket from .env
+// Sets every AWS_S3_* variable, so the tests never use a real bucket set in the shell
 const start = async () => {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   process.env.AWS_S3_ENDPOINT = `http://127.0.0.1:${server.address().port}`;

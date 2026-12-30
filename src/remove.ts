@@ -1,7 +1,7 @@
 import { DeleteObjectCommand } from '@aws-sdk/client-s3';
 import type { DeleteObjectCommandOutput } from '@aws-sdk/client-s3';
 import { objectKey } from './object-key';
-import { s3Client } from './s3-client';
+import { getS3Client } from './s3-client';
 
 /**
  * Removes a file from an S3 bucket.
@@ -16,5 +16,5 @@ export const remove = async (filename: string): Promise<DeleteObjectCommandOutpu
     Key: objectKey(filename),
   };
 
-  return await s3Client.send(new DeleteObjectCommand(params));
+  return await getS3Client().send(new DeleteObjectCommand(params));
 };
